@@ -1,0 +1,4 @@
+# Optional dependencies for the Mamba architecture.
+# Install only in a compatible Linux/CUDA/PyTorch environment.
+mamba-ssm
+causal-conv1d

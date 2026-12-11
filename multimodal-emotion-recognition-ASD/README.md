@@ -1,134 +1,109 @@
-# Multimodal Emotion Recognition for ASD
+# Multimodal Emotion Recognition in Children with ASD
 
-Projet de Master 2 en Intelligence Artificielle consacré à la reconnaissance multimodale des émotions, avec étude du transfert vers des comportements observés chez des enfants présentant un trouble du spectre de l'autisme (TSA).
+A cleaned and consolidated research code package combining the supplied Google Colab and Kaggle notebooks for multimodal video–audio temporal modelling.
 
-## Pipeline
+## Project overview
 
-```text
-Vidéo → 40 images → EfficientNet-B0 → 40×1280 → Projection 1280→192 → Mamba vidéo
-Audio → WAV mono 16 kHz → OpenSMILE/eGeMAPSv02 → 40×25 → Projection 25→192 → Mamba audio
-                                      ↓
-                              concaténation 40×384
-                                      ↓
-                                  Mamba fusion
-                                      ↓
-                                  LayerNorm
-                                      ↓
-                             mean temporal pooling
-                                      ↓
-                                classifieur MLP
-                                      ↓
-                                  8 classes
-```
+The pipeline combines:
+- **Video:** ImageNet-pretrained EfficientNet-B0 features (`40 × 1280` per clip).
+- **Audio:** OpenSMILE eGeMAPSv02 low-level descriptors (`40 × 25` per clip).
+- **Temporal architectures:** Mamba, Transformer and BiLSTM.
+- **Datasets:** RAVDESS for emotion-model training/comparison and SSBD for transfer experiments.
+- **Exploratory external test:** a partial zero-shot IEMOCAP run.
 
-**Important :** 40 désigne le nombre de pas temporels, pas le nombre de caractéristiques. Pour l'audio, chaque séquence contient 40 pas temporels et 25 caractéristiques par pas.
+The consolidated notebook is:
 
-## Dimensions
+`notebooks/Multimodal_Emotion_Recognition_Experiment_Report.ipynb`
 
-| Élément | Dimension |
-|---|---:|
-| Vidéo | 40 × 1280 |
-| Audio | 40 × 25 |
-| Projection vidéo | 40 × 192 |
-| Projection audio | 40 × 192 |
-| Fusion | 40 × 384 |
-| Pooling | 384 |
-| Classifieur caché | 128 |
-| Classes RAVDESS | 8 |
+It includes code entry points, architecture descriptions, the logged metrics, saved figures and methodological caveats. Repeated cells, abandoned code fragments, duplicate diagnostics and failing cells have been removed.
 
-## Jeux de données
-
-### RAVDESS
-
-Classes : Neutre, Calme, Heureux, Triste, Colère, Peur, Dégoût, Surprise.
-
-Préparation finale : `X_video=(2160,40,1280)`, `X_audio=(2160,40,25)`, `y=(2160,)`.
-
-### SSBD
-
-Trois catégories utilisées : Excitation positive, Détresse négative, Auto-régulation apaisante.
-
-Préparation finale : `X_video=(183,40,1280)`, `X_audio=(183,40,25)`, `y=(183,)`.
-
-### IEMOCAP
-
-Utilisé comme test externe. Le corpus n'est pas inclus dans ce dépôt.
-
-## Modèles
-
-- **Mamba final** : deux branches Mamba indépendantes puis Mamba de fusion.
-- **Transformer** : branches temporelles séparées puis fusion Transformer.
-- **BiLSTM** : branches BiLSTM séparées puis BiLSTM de fusion.
-
-## Résultats principaux
-
-### RAVDESS — Mamba
-
-- Accuracy : **97,92 %**
-- F1 macro : **0,9870**
-
-### SSBD — transfert Mamba
-
-- Accuracy : **92,86 %**
-- Precision macro : **94,44 %**
-- Recall macro : **91,67 %**
-- F1 macro : **92,21 %**
-
-Matrice de confusion :
+## Repository structure
 
 ```text
-[[6, 2, 0],
- [0,10, 0],
- [0, 0,10]]
-```
-
-Ces résultats doivent être interprétés en tenant compte de la taille limitée de SSBD et du décalage de domaine entre les jeux de données.
-
-## Arborescence
-
-```text
-multimodal-emotion-recognition-ASD/
+.
 ├── README.md
-├── LICENSE
-├── .gitignore
 ├── requirements.txt
-├── configs/config.yaml
-├── notebooks/
-│   ├── 01_data_preparation_RAVDESS.ipynb
-│   ├── 02_feature_extraction_RAVDESS.ipynb
-│   ├── 03_mamba_RAVDESS.ipynb
-│   ├── 04_transformer_RAVDESS.ipynb
-│   ├── 05_bilstm_RAVDESS.ipynb
-│   ├── 06_SSBD_transfer.ipynb
-│   └── 07_IEMOCAP_external_test.ipynb
-├── src/
-│   ├── models/{mamba.py,transformer.py,bilstm.py}
-│   ├── features/{video_features.py,audio_features.py}
-│   ├── data/{ravdess.py,ssbd.py,iemocap.py}
-│   └── evaluation/{metrics.py,confusion_matrix.py}
-├── results/{ravdess,ssbd,iemocap}/
+├── requirements-mamba.txt
+├── .gitignore
+├── data/
+│   └── README.md
+├── docs/
+│   └── EXPERIMENTS_AND_RESULTS.md
 ├── figures/
-└── docs/methodology.md
+├── notebooks/
+│   └── Multimodal_Emotion_Recognition_Experiment_Report.ipynb
+└── src/
+    ├── data.py
+    ├── engine.py
+    ├── feature_extraction.py
+    └── models.py
 ```
 
-## Installation
+## Main recorded results
 
-```bash
-git clone <URL_DU_DEPOT>
-cd multimodal-emotion-recognition-ASD
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
+### RAVDESS — DCA-based model comparison
 
-Sous Windows : `.venv\\Scripts\\activate`.
+These results come from the Kaggle comparison experiment in which all three temporal encoders use a common Dual Cross-Attention fusion module. This is a separate fusion design from the final concatenation + Mamba-fusion checkpoint architecture.
 
-## Confidentialité
+| Model | Accuracy | Precision (macro) | Recall (macro) | F1 (macro) | Parameters |
+|---|---:|---:|---:|---:|---:|
+| Mamba + DCA | 0.9722 | 0.9741 | 0.9741 | 0.9739 | 1,189,640 |
+| Transformer + DCA | 0.9815 | 0.9831 | 0.9806 | 0.9817 | 2,444,552 |
+| LSTM + DCA | 0.9838 | 0.9849 | 0.9849 | 0.9848 | 1,835,528 |
 
-Ne jamais publier de mots de passe, identifiants IEMOCAP, clés API, fichiers `.env`, données personnelles ou jeux de données soumis à restriction. Les checkpoints peuvent être distribués séparément via GitHub Releases si leur redistribution est autorisée.
+The logged RAVDESS split was 1,512 train / 216 validation / 432 test clips.
 
-## Citation
+### SSBD — RAVDESS-to-SSBD transfer
 
-```text
-Mouhous, Rayane. Reconnaissance multimodale des émotions à l'aide du Deep Learning dans le contexte du Trouble du Spectre de l'Autisme. Master 2 Intelligence Artificielle.
-```
+The principal Mamba result recorded in Kaggle on the 28-sample random stratified SSBD test partition was:
+
+| Metric | Value |
+|---|---:|
+| Accuracy | 0.9286 |
+| Precision (macro) | 0.9444 |
+| Recall (macro) | 0.9167 |
+| F1 (macro) | 0.9221 |
+
+A separate alternate Mamba fine-tuning run recorded Accuracy `0.8929` and macro-F1 `0.8769`.
+
+The Colab BiLSTM confusion matrix contains 28 test samples. Metrics derived from the displayed matrix are Accuracy `0.7857`, macro-Precision `0.7937`, macro-Recall `0.7750` and macro-F1 `0.7804`.
+
+Kaggle Transformer T1/T2 results are reported separately because they used a 27-sample group-aware test partition:
+- T1 Small: Accuracy `0.5556`, macro-F1 `0.4762`.
+- T2 Medium: Accuracy `0.4444`, macro-F1 `0.3611`.
+
+These rows should not be ranked directly against results from the 28-sample random split.
+
+### Preliminary IEMOCAP zero-shot evaluation
+
+Only 2,189 of the 5,680 selected utterances were extracted. The logged metrics were Accuracy `0.1594` and macro-F1 `0.1198`. The subset was highly imbalanced, so this is an exploratory result and not a completed external benchmark.
+
+## How to run
+
+1. Clone or download the repository.
+2. Install the general dependencies:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. For Mamba on a compatible Linux/CUDA environment, follow the platform-specific installation guidance and install the optional dependencies in `requirements-mamba.txt`.
+4. Obtain the datasets, precomputed feature archives, RAVDESS scaler file and pretrained checkpoint through their authorized sources. They are not included in this repository.
+5. Open the consolidated notebook and edit the path variables in Section 3.
+6. Run the data-loading and validation cells first. Then run the relevant model/transfer experiment.
+
+## Required external artifacts
+
+See [`data/README.md`](data/README.md) for expected archive keys and dimensions. In particular, the RAVDESS-to-SSBD transfer protocol expects SSBD features transformed with the RAVDESS-fitted scalers. Do not replace that step with a new scaler fitted on SSBD unless intentionally defining a different experiment.
+
+## Important methodological notes
+
+- SSBD supplies behaviour categories, not clinical emotion annotations. Its scores must not be described as clinical validation of emotion recognition in children with ASD.
+- The 28-sample SSBD random split is not group-aware. Related or augmented variants may therefore create an optimistic estimate if they cross partitions.
+- A separate 27-sample group-aware split exists in the Kaggle notebook; the supplied results do not include every architecture retrained on that same split.
+- The Colab Transformer SSBD output exactly duplicates the Mamba metrics and class report. It is flagged in the notebook and should be rerun before using it as independent comparative evidence.
+- A SimCLR experiment selected checkpoints using test-set F1. Its reported score is excluded from the headline results because test data must not drive checkpoint selection.
+- The IEMOCAP extraction is incomplete and heavily imbalanced.
+- Raw datasets, feature archives, checkpoints, scaler pickles, API tokens and credentials must not be committed to the public repository.
+
+For a detailed discussion of each experiment and its caveats, see [`docs/EXPERIMENTS_AND_RESULTS.md`](docs/EXPERIMENTS_AND_RESULTS.md).
